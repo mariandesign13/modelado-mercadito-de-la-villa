@@ -618,7 +618,7 @@ $('#reset').onclick=()=>{$('#mbox').innerHTML=`<h3>¿Volver todo al estado actua
 $('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').style.display='none';};
 
 /* ---------- Guardado local ---------- */
-function stateObj(){return{v:1,dpi,sizeMode,paint,zones:Object.fromEntries(ZONES.map(z=>[z.def.id,z.st]))};}
+function stateObj(){return{v:1,base:baseKey,dpi,sizeMode,paint,zones:Object.fromEntries(ZONES.map(z=>[z.def.id,z.st]))};}
 function applyState(s,reset){if(!s)return;dpi=s.dpi||100;$('#dpi').value=String(dpi);sizeMode=s.sizeMode||'l';
  Object.entries(s.paint||{}).forEach(([k,v])=>{if(k==='violeta'&&v==='#6b3d9c')v='#47275f';if(k==='metal'&&v==='#a7abae')v='#2b2b2b';if(k in paint)setPaintQuiet(k,v);});
  ZONES.forEach(z=>{const d=z.def,o=(s.zones||{})[d.id];delete imgCache[d.id];
@@ -630,8 +630,11 @@ function setLight(m){const f=m==='neutra';hemi.intensity=f?1:.95;hemi.groundColo
 let db=null,tmr;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('ploteo-sucursal',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(e){res(null);}});}
 function save(){clearTimeout(tmr);tmr=setTimeout(()=>{try{db&&db.transaction('s','readwrite').objectStore('s').put(stateObj(),'state');}catch(e){}},400);}
-async function baseProject(){try{const r=await fetch('proyecto.json',{cache:'no-store'});if(r.ok){applyState(await r.json());return true;}}catch(e){}return false;}
-async function restore(){db=await idb();if(!db){baseProject();return;}try{const r=db.transaction('s').objectStore('s').get('state');r.onsuccess=()=>{if(r.result)applyState(r.result);else baseProject();};r.onerror=()=>baseProject();}catch(e){baseProject();}}
+let baseKey=null;
+async function restore(){db=await idb();let base=null;
+ try{const r=await fetch('proyecto.json',{cache:'no-store'});if(r.ok){const t=await r.text();baseKey=t.length+':'+t.slice(-80);base=JSON.parse(t);}}catch(e){}
+ let local=null;if(db)local=await new Promise(res=>{try{const q=db.transaction('s').objectStore('s').get('state');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);}catch(e){res(null);}});
+ if(local&&(!baseKey||local.base===baseKey))applyState(local);else if(base)applyState(base);else if(local)applyState(local);}
 
 /* ---------- Arranque ---------- */
 async function start(){
