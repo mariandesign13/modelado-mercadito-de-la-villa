@@ -621,7 +621,7 @@ function stateObj(){return{v:1,dpi,sizeMode,paint,zones:Object.fromEntries(ZONES
 function applyState(s,reset){if(!s)return;dpi=s.dpi||100;$('#dpi').value=String(dpi);sizeMode=s.sizeMode||'l';
  Object.entries(s.paint||{}).forEach(([k,v])=>{if(k==='violeta'&&v==='#6b3d9c')v='#47275f';if(k==='metal'&&v==='#a7abae')v='#2b2b2b';if(k in paint)setPaintQuiet(k,v);});
  ZONES.forEach(z=>{const d=z.def,o=(s.zones||{})[d.id];delete imgCache[d.id];
-  z.st=Object.assign({w:d.w,h:d.h,measured:false,img:null,iw:0,ih:0,fit:'cover',zoom:1,ox:0,oy:0,micro:false},reset?{}:o||{});
+  z.st=Object.assign({w:d.w,h:d.h,measured:false,img:null,iw:0,ih:0,fit:'cover',zoom:1,ox:0,oy:0,micro:false},reset?{}:o||{});if(!z.st.measured){z.st.w=d.w;z.st.h=d.h;}
   if(z.st.img){const im=new Image();im.onload=()=>{imgCache[d.id]=im;renderZone(z);};im.src=z.st.img;}renderZone(z);});
  renderPaints();renderEd();renderList();}
 function setPaintQuiet(k,v){paint[k]=v;if(wallMats[k])wallMats[k].color.set(v).convertSRGBToLinear();}
@@ -629,7 +629,8 @@ function setLight(m){const f=m==='neutra';hemi.intensity=f?1:.95;hemi.groundColo
 let db=null,tmr;
 function idb(){return new Promise((res)=>{try{const r=indexedDB.open('ploteo-sucursal',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch(e){res(null);}});}
 function save(){clearTimeout(tmr);tmr=setTimeout(()=>{try{db&&db.transaction('s','readwrite').objectStore('s').put(stateObj(),'state');}catch(e){}},400);}
-async function restore(){db=await idb();if(!db)return;try{const r=db.transaction('s').objectStore('s').get('state');r.onsuccess=()=>{if(r.result)applyState(r.result);};}catch(e){}}
+async function baseProject(){try{const r=await fetch('proyecto.json',{cache:'no-store'});if(r.ok){applyState(await r.json());return true;}}catch(e){}return false;}
+async function restore(){db=await idb();if(!db){baseProject();return;}try{const r=db.transaction('s').objectStore('s').get('state');r.onsuccess=()=>{if(r.result)applyState(r.result);else baseProject();};r.onerror=()=>baseProject();}catch(e){baseProject();}}
 
 /* ---------- Arranque ---------- */
 async function start(){
